@@ -1,0 +1,7 @@
+numpy>=1.26
+redis>=5.0
+
+# GPU acceleration (install on a CUDA-enabled machine only):
+# cupy-cuda12x>=13.0          # matches your CUDA toolkit version
+# cuquantum-python-cu12>=24.0 # optional: use cuStateVec directly for a further speedup
+#                             # over the numpy/cupy bit-mask approach in engine.py

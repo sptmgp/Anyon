@@ -1,0 +1,33 @@
+// Anyon — database schema
+// Ships with SQLite so `npm run prisma:migrate` works with zero setup.
+// For production, change provider to "postgresql" and set DATABASE_URL
+// to a Postgres connection string (e.g. Supabase, RDS, Render Postgres).
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  displayName  String?
+  createdAt    DateTime  @default(now())
+  circuits     Circuit[]
+}
+
+model Circuit {
+  id         String   @id @default(uuid())
+  name       String
+  numQubits  Int
+  data       String   // JSON-serialized circuit (columns/gates)
+  ownerId    String
+  owner      User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}

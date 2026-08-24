@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anyon — Instant Quantum Simulation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#12161c; --panel:#1b212b; --panel-2:#202834; --line:#2a323d; --line-soft:#232b35;
+    --text:#e8e4d9; --text-dim:#8b93a1; --amber:#e8a33d; --amber-dim:#7a5c2b;
+    --violet:#8b7fd1; --danger:#d1667f; --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:'JetBrains Mono',monospace;-webkit-font-smoothing:antialiased;}
+  h1,h2,h3,.display{font-family:'Space Grotesk',sans-serif;}
+  .wrap{max-width:1040px;margin:0 auto;padding:24px 20px 60px;}
+  header{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px;margin-bottom:20px;}
+  .brand{display:flex;align-items:center;gap:10px;}
+  .brand svg{width:30px;height:30px;}
+  .brand-name{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:20px;letter-spacing:-.01em;}
+  .brand-tag{font-size:11px;color:var(--text-dim);margin-top:1px;}
+  .authbox{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text-dim);}
+  .authbox b{color:var(--amber);}
+  .btn{background:var(--panel-2);border:1px solid var(--line);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:500;padding:7px 12px;border-radius:7px;cursor:pointer;}
+  .btn:hover{border-color:var(--amber-dim);}
+  .btn.primary{background:var(--amber);border-color:var(--amber);color:#1a1200;font-weight:700;}
+  .btn.primary:hover{filter:brightness(1.08);}
+  .btn.danger{border-color:var(--danger);color:var(--danger);}
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;margin-bottom:16px;}
+  .panel-label{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;}
+
+  /* auth gate */
+  #authGate .row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+  #authGate input{background:var(--panel-2);border:1px solid var(--line);color:var(--text);padding:9px 11px;border-radius:7px;font-family:'JetBrains Mono',monospace;font-size:13px;flex:1;min-width:180px;}
+  #authGate input:focus{outline:none;border-color:var(--violet);}
+  .authmsg{font-size:12px;color:var(--danger);min-height:16px;margin-top:6px;}
+  .tabs{display:flex;gap:6px;margin-bottom:14px;}
+  .tab{padding:6px 12px;border-radius:100px;font-size:12px;cursor:pointer;color:var(--text-dim);border:1px solid var(--line);}
+  .tab.active{background:var(--violet);color:#0d0a1a;border-color:var(--violet);font-weight:700;}
+
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+  .qbtn{background:var(--panel-2);border:1px solid var(--line);color:var(--text-dim);font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:500;padding:8px 14px;border-radius:7px;cursor:pointer;transition:all .12s ease;}
+  .qbtn:hover{border-color:var(--amber-dim);color:var(--text);}
+  .qbtn.active{background:var(--amber);border-color:var(--amber);color:#1a1200;font-weight:700;}
+  .qsep{width:1px;height:22px;background:var(--line);margin:0 4px;}
+
+  .gate-btn{width:42px;height:42px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:14px;cursor:pointer;transition:all .12s ease;display:flex;align-items:center;justify-content:center;}
+  .gate-btn:hover{border-color:var(--violet);}
+  .gate-btn.active{background:var(--violet);border-color:var(--violet);color:#0d0a1a;}
+
+  .circuit{overflow-x:auto;padding:6px 0 2px;}
+  .qrow{display:flex;align-items:center;height:52px;}
+  .qlabel{width:54px;flex:none;font-size:12px;color:var(--text-dim);font-weight:500;}
+  .wire{position:relative;flex:none;display:flex;align-items:center;}
+  .cell{width:52px;height:44px;flex:none;position:relative;border-top:2px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .cell::before{content:'';position:absolute;left:0;right:0;top:calc(50% - 1px);height:2px;background:var(--line-soft);z-index:0;}
+  .cell .g{position:relative;z-index:1;width:32px;height:32px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;font-family:'Space Grotesk',sans-serif;}
+  .ghost{position:relative;z-index:1;width:32px;height:32px;border-radius:7px;border:1.5px dashed var(--line);opacity:0;transition:opacity .1s ease;}
+  .cell:hover .ghost{opacity:.35;}
+  .g.H{background:#3a4a5a;color:#a9c6e0;border:1px solid #4a5f75;}
+  .g.X{background:#4a3a2a;color:#e8b06a;border:1px solid #6b5638;}
+  .g.Y{background:#3a2a4a;color:#c9a0e8;border:1px solid #5b4675;}
+  .g.Z{background:#2a3a3a;color:#7fd1c1;border:1px solid #3f5a58;}
+  .g.S{background:#3a2a2f;color:#e88fa3;border:1px solid #5a3f47;}
+  .g.ctrl{background:var(--violet);width:14px;height:14px;border-radius:50%;border:none;}
+  .g.target{width:28px;height:28px;border:2.5px solid var(--violet);border-radius:50%;background:transparent;color:var(--violet);font-size:16px;}
+  .cnot-line{position:absolute;left:calc(50% - 1px);width:2px;background:var(--violet);z-index:0;}
+
+  .readout-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
+  .timing{font-size:12px;color:var(--text-dim);}
+  .timing b{color:var(--amber);font-weight:700;}
+  .spectrum{display:flex;align-items:flex-end;gap:2px;height:170px;padding:0 2px;}
+  .bar-col{flex:1;min-width:5px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;}
+  .bar{width:100%;border-radius:3px 3px 0 0;transition:height .2s ease;}
+  .bar-lbl{font-size:8px;color:var(--text-dim);margin-top:5px;writing-mode:vertical-rl;transform:rotate(180deg);height:34px;}
+
+  .saved-list{display:flex;flex-direction:column;gap:8px;}
+  .saved-item{display:flex;justify-content:space-between;align-items:center;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:13px;}
+  .saved-item .meta{color:var(--text-dim);font-size:11px;}
+  .empty{color:var(--text-dim);font-size:13px;font-style:italic;}
+
+  .name-input{background:var(--panel-2);border:1px solid var(--line);color:var(--text);padding:8px 11px;border-radius:7px;font-family:'JetBrains Mono',monospace;font-size:13px;}
+  footer{text-align:center;color:var(--text-dim);font-size:11px;margin-top:24px;}
+  .hidden{display:none !important;}
+  .flashmsg{font-size:12px;color:var(--amber);min-height:16px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="20" cy="20" r="4" fill="#e8a33d"/>
+        <ellipse cx="20" cy="20" rx="17" ry="7" fill="none" stroke="#8b7fd1" stroke-width="2" transform="rotate(0 20 20)"/>
+        <ellipse cx="20" cy="20" rx="17" ry="7" fill="none" stroke="#8b7fd1" stroke-width="2" transform="rotate(60 20 20)" opacity="0.7"/>
+        <ellipse cx="20" cy="20" rx="17" ry="7" fill="none" stroke="#8b7fd1" stroke-width="2" transform="rotate(120 20 20)" opacity="0.45"/>
+      </svg>
+      <div>
+        <div class="brand-name">anyon</div>
+        <div class="brand-tag">instant quantum simulation</div>
+      </div>
+    </div>
+    <div class="authbox" id="authStatus"></div>
+  </header>
+
+  <!-- AUTH GATE -->
+  <div class="panel" id="authGate">
+    <div class="tabs">
+      <div class="tab active" data-tab="login">Log in</div>
+      <div class="tab" data-tab="signup">Sign up</div>
+    </div>
+    <div class="row">
+      <input type="email" id="authEmail" placeholder="you@example.com" autocomplete="email">
+      <input type="password" id="authPassword" placeholder="password (min 8 chars)" autocomplete="current-password">
+      <input type="text" id="authName" class="hidden" placeholder="display name (optional)">
+    </div>
+    <button class="btn primary" id="authSubmit">Log in</button>
+    <div class="authmsg" id="authMsg"></div>
+  </div>
+
+  <!-- APP (hidden until authenticated) -->
+  <div id="app" class="hidden">
+    <div class="panel">
+      <div class="panel-label">Qubits</div>
+      <div class="controls" id="qubitControls"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-label">Gates <span style="color:var(--text-dim);font-weight:400;text-transform:none;letter-spacing:0;">— click a gate, then click a wire</span></div>
+      <div class="controls" id="gateControls"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-label">
+        <span>Circuit</span>
+        <span style="display:flex;gap:8px;">
+          <input class="name-input" id="circuitName" placeholder="circuit name" value="untitled circuit">
+          <button class="btn" id="saveBtn">Save</button>
+        </span>
+      </div>
+      <div class="circuit" id="circuit"></div>
+      <div class="flashmsg" id="saveMsg"></div>
+    </div>
+
+    <div class="panel">
+      <div class="readout-head">
+        <div>
+          <div class="panel-label" style="margin-bottom:2px;">Probability Spectrum</div>
+          <div class="timing" id="timing">computed in <b>—</b></div>
+        </div>
+        <button class="btn primary" id="runBtn">Run on Anyon</button>
+      </div>
+      <div class="spectrum" id="spectrum"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-label">Saved circuits</div>
+      <div class="saved-list" id="savedList"><div class="empty">No saved circuits yet.</div></div>
+    </div>
+  </div>
+
+  <footer>Anyon backend at <span id="apiBaseLabel"></span> · dense state-vector tier, up to 24 qubits server-side</footer>
+</div>
+
+<script>
+(function(){
+  const API_BASE = (window.ANYON_API_BASE) || 'http://localhost:4000/api';
+  document.getElementById('apiBaseLabel').textContent = API_BASE;
+
+  const GATE_LIST = ['H','X','Y','Z','S','CNOT'];
+  let numQubits = 3, COLS = 8;
+  let circuit = [];
+  let selectedTool = 'H';
+  let pendingCnotCol = null, pendingCnotRow = null;
+  let token = localStorage.getItem('anyon_token') || null;
+  let currentCircuitId = null;
+
+  function initCircuit(){ circuit = Array.from({length:COLS}, ()=>Array.from({length:numQubits}, ()=>null)); }
+  initCircuit();
+
+  // ---------- AUTH ----------
+  const tabs = document.querySelectorAll('.tab');
+  let authMode = 'login';
+  tabs.forEach(t=>t.onclick=()=>{
+    tabs.forEach(x=>x.classList.remove('active')); t.classList.add('active');
+    authMode = t.dataset.tab;
+    document.getElementById('authName').classList.toggle('hidden', authMode==='login');
+    document.getElementById('authSubmit').textContent = authMode==='login' ? 'Log in' : 'Create account';
+    document.getElementById('authMsg').textContent = '';
+  });
+
+  document.getElementById('authSubmit').onclick = async ()=>{
+    const email = document.getElementById('authEmail').value.trim();
+    const password = document.getElementById('authPassword').value;
+    const displayName = document.getElementById('authName').value.trim();
+    const msg = document.getElementById('authMsg');
+    msg.style.color = 'var(--danger)';
+    msg.textContent = '';
+    try{
+      const path = authMode==='login' ? '/auth/login' : '/auth/signup';
+      const body = authMode==='login' ? {email,password} : {email,password,displayName};
+      const r = await fetch(API_BASE+path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+      const j = await r.json();
+      if(!r.ok){ msg.textContent = j.error || 'Something went wrong'; return; }
+      token = j.token;
+      localStorage.setItem('anyon_token', token);
+      localStorage.setItem('anyon_user', JSON.stringify(j.user));
+      enterApp(j.user);
+    }catch(e){
+      msg.textContent = 'Could not reach the Anyon backend at ' + API_BASE + '. Is it running?';
+    }
+  };
+
+  function logout(){
+    token = null;
+    localStorage.removeItem('anyon_token');
+    localStorage.removeItem('anyon_user');
+    document.getElementById('app').classList.add('hidden');
+    document.getElementById('authGate').classList.remove('hidden');
+    document.getElementById('authStatus').innerHTML = '';
+  }
+
+  function enterApp(user){
+    document.getElementById('authGate').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+    document.getElementById('authStatus').innerHTML =
+      'signed in as <b>' + (user.displayName || user.email) + '</b> &nbsp;<button class="btn" id="logoutBtn">Log out</button>';
+    document.getElementById('logoutBtn').onclick = logout;
+    renderAll();
+    loadSavedList();
+  }
+
+  // auto-login if token already present
+  const savedUser = localStorage.getItem('anyon_user');
+  if(token && savedUser){ enterApp(JSON.parse(savedUser)); }
+
+  async function authedFetch(path, opts={}){
+    opts.headers = Object.assign({}, opts.headers, {Authorization: 'Bearer '+token});
+    const r = await fetch(API_BASE+path, opts);
+    if(r.status === 401){ logout(); throw new Error('Session expired'); }
+    return r;
+  }
+
+  // ---------- QUBIT / GATE CONTROLS ----------
+  const qubitControlsEl = document.getElementById('qubitControls');
+  function renderQubitControls(){
+    qubitControlsEl.innerHTML = '';
+    for(let n=2;n<=8;n++){
+      const b = document.createElement('button');
+      b.className = 'qbtn' + (n===numQubits?' active':'');
+      b.textContent = n + ' qubits';
+      b.onclick = ()=>{ numQubits=n; initCircuit(); pendingCnotCol=null; currentCircuitId=null; renderAll(); };
+      qubitControlsEl.appendChild(b);
+    }
+  }
+
+  const gateControlsEl = document.getElementById('gateControls');
+  function renderGateControls(){
+    gateControlsEl.innerHTML = '';
+    GATE_LIST.forEach(g=>{
+      const b = document.createElement('button');
+      b.className = 'gate-btn' + (selectedTool===g?' active':'');
+      b.textContent = g==='CNOT' ? '⊕' : g;
+      b.onclick = ()=>{ selectedTool=g; pendingCnotCol=null; renderGateControls(); };
+      gateControlsEl.appendChild(b);
+    });
+    const sep = document.createElement('div'); sep.className='qsep'; gateControlsEl.appendChild(sep);
+    const eraseBtn = document.createElement('button');
+    eraseBtn.className = 'gate-btn' + (selectedTool==='ERASE'?' active':'');
+    eraseBtn.textContent = '✕';
+    eraseBtn.onclick = ()=>{ selectedTool='ERASE'; pendingCnotCol=null; renderGateControls(); };
+    gateControlsEl.appendChild(eraseBtn);
+  }
+
+  // ---------- CIRCUIT GRID ----------
+  const circuitEl = document.getElementById('circuit');
+  function clearCell(col,row){
+    const cell = circuit[col][row];
+    if(cell && cell.type==='ctrl'){ circuit[col][cell.pairRow]=null; }
+    if(cell && cell.type==='target'){ circuit[col][cell.pairRow]=null; }
+    circuit[col][row] = null;
+  }
+  function onCellClick(col,row){
+    if(selectedTool==='ERASE'){ clearCell(col,row); renderAll(); return; }
+    if(selectedTool==='CNOT'){
+      if(pendingCnotCol===null){
+        if(circuit[col][row]) return;
+        pendingCnotCol=col; pendingCnotRow=row;
+      } else {
+        if(col!==pendingCnotCol || row===pendingCnotRow || circuit[col][row]){
+          pendingCnotCol=null; pendingCnotRow=null;
+          if(!circuit[col][row]){ pendingCnotCol=col; pendingCnotRow=row; }
+          renderAll(); return;
+        }
+        circuit[pendingCnotCol][pendingCnotRow] = {type:'ctrl', pairRow:row, kind:'cnot'};
+        circuit[col][row] = {type:'target', pairRow:pendingCnotRow};
+        pendingCnotCol=null; pendingCnotRow=null;
+      }
+      renderAll(); return;
+    }
+    const existing = circuit[col][row];
+    if(existing && existing.type===selectedTool){ circuit[col][row]=null; }
+    else if(existing && (existing.type==='ctrl'||existing.type==='target')){ clearCell(col,row); circuit[col][row]={type:selectedTool}; }
+    else{ circuit[col][row] = {type:selectedTool}; }
+    renderAll();
+  }
+
+  function renderCircuit(){
+    circuitEl.innerHTML='';
+    for(let row=0; row<numQubits; row++){
+      const qrow=document.createElement('div'); qrow.className='qrow';
+      const label=document.createElement('div'); label.className='qlabel'; label.textContent='q'+row+' |0⟩';
+      qrow.appendChild(label);
+      const wire=document.createElement('div'); wire.className='wire'; wire.style.position='relative';
+      for(let col=0; col<COLS; col++){
+        const cellEl=document.createElement('div'); cellEl.className='cell';
+        cellEl.onclick=()=>onCellClick(col,row);
+        const cellData=circuit[col][row];
+        if(cellData){
+          if(cellData.type==='ctrl'){ const d=document.createElement('div'); d.className='g ctrl'; cellEl.appendChild(d); }
+          else if(cellData.type==='target'){ const t=document.createElement('div'); t.className='g target'; t.textContent='⊕'; cellEl.appendChild(t); }
+          else{ const g=document.createElement('div'); g.className='g '+cellData.type; g.textContent=cellData.type; cellEl.appendChild(g); }
+        } else if(pendingCnotCol===col && pendingCnotRow===row){
+          const d=document.createElement('div'); d.className='g ctrl'; d.style.opacity='.5'; cellEl.appendChild(d);
+        } else { const gh=document.createElement('div'); gh.className='ghost'; cellEl.appendChild(gh); }
+        wire.appendChild(cellEl);
+      }
+      qrow.appendChild(wire);
+      circuitEl.appendChild(qrow);
+    }
+    for(let col=0; col<COLS; col++){
+      for(let row=0; row<numQubits; row++){
+        const cellData=circuit[col][row];
+        if(cellData && cellData.type==='ctrl'){
+          const r1=Math.min(row,cellData.pairRow), r2=Math.max(row,cellData.pairRow);
+          const line=document.createElement('div'); line.className='cnot-line';
+          line.style.top=(54+r1*52+22)+'px';
+          line.style.height=((r2-r1)*52)+'px';
+          line.style.left=(54+col*52+26)+'px';
+          circuitEl.appendChild(line);
+        }
+      }
+    }
+  }
+
+  // ---------- SIMULATE (server-authoritative) ----------
+  const spectrumEl = document.getElementById('spectrum');
+  const timingEl = document.getElementById('timing');
+  function phaseToColor(phase){ const hue=((phase+Math.PI)/(2*Math.PI))*360; return `hsl(${hue.toFixed(1)},70%,58%)`; }
+
+  async function runSimulation(){
+    timingEl.innerHTML = 'computed in <b>…</b>';
+    try{
+      const r = await authedFetch('/simulate', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ circuit, numQubits })
+      });
+      const j = await r.json();
+      if(!r.ok){ timingEl.textContent = j.error || 'simulation failed'; return; }
+      timingEl.innerHTML = 'computed in <b>'+ (j.ms<0.05?'<0.05':j.ms.toFixed(2)) +' ms</b> · '+j.numStates+' basis states · tier: '+j.tier;
+      renderSpectrum(j.probabilities, j.phases);
+    }catch(e){
+      timingEl.textContent = 'Could not reach backend.';
+    }
+  }
+
+  function renderSpectrum(probabilities, phases){
+    spectrumEl.innerHTML='';
+    const maxProb = Math.max(...probabilities, 0.0001);
+    probabilities.forEach((prob, idx)=>{
+      const phase = phases[idx];
+      const col=document.createElement('div'); col.className='bar-col';
+      const bar=document.createElement('div'); bar.className='bar';
+      const heightPct = Math.max((prob/maxProb)*100, prob>0.0005?2:0);
+      bar.style.height = heightPct+'%';
+      bar.style.background = prob>0.0005 ? phaseToColor(phase) : 'transparent';
+      bar.title = idx.toString(2).padStart(numQubits,'0')+' — p='+prob.toFixed(3);
+      col.appendChild(bar);
+      if(probabilities.length<=32){
+        const lbl=document.createElement('div'); lbl.className='bar-lbl'; lbl.textContent=idx.toString(2).padStart(numQubits,'0');
+        col.appendChild(lbl);
+      }
+      spectrumEl.appendChild(col);
+    });
+  }
+
+  document.getElementById('runBtn').onclick = runSimulation;
+
+  // ---------- SAVE / LOAD ----------
+  const savedListEl = document.getElementById('savedList');
+  async function loadSavedList(){
+    try{
+      const r = await authedFetch('/circuits');
+      const j = await r.json();
+      if(!j.circuits || j.circuits.length===0){
+        savedListEl.innerHTML = '<div class="empty">No saved circuits yet.</div>';
+        return;
+      }
+      savedListEl.innerHTML='';
+      j.circuits.forEach(c=>{
+        const item=document.createElement('div'); item.className='saved-item';
+        item.innerHTML = `<div><div>${c.name}</div><div class="meta">${c.numQubits} qubits · updated ${new Date(c.updatedAt).toLocaleString()}</div></div>`;
+        const btns=document.createElement('div'); btns.style.display='flex'; btns.style.gap='6px';
+        const loadBtn=document.createElement('button'); loadBtn.className='btn'; loadBtn.textContent='Load';
+        loadBtn.onclick=()=>loadCircuit(c.id);
+        const delBtn=document.createElement('button'); delBtn.className='btn danger'; delBtn.textContent='Delete';
+        delBtn.onclick=()=>deleteCircuit(c.id);
+        btns.appendChild(loadBtn); btns.appendChild(delBtn);
+        item.appendChild(btns);
+        savedListEl.appendChild(item);
+      });
+    }catch(e){ /* logged out already handled */ }
+  }
+
+  async function loadCircuit(id){
+    const r = await authedFetch('/circuits/'+id);
+    const j = await r.json();
+    if(!r.ok) return;
+    numQubits = j.numQubits;
+    COLS = Math.max(8, j.data.length);
+    circuit = Array.from({length:COLS}, (_,c)=> Array.from({length:numQubits}, (_,row)=> (j.data[c] && j.data[c][row]) || null));
+    currentCircuitId = j.id;
+    document.getElementById('circuitName').value = j.name;
+    renderAll();
+  }
+
+  async function deleteCircuit(id){
+    await authedFetch('/circuits/'+id, {method:'DELETE'});
+    if(currentCircuitId===id) currentCircuitId=null;
+    loadSavedList();
+  }
+
+  document.getElementById('saveBtn').onclick = async ()=>{
+    const name = document.getElementById('circuitName').value.trim() || 'untitled circuit';
+    const saveMsg = document.getElementById('saveMsg');
+    try{
+      const r = await authedFetch('/circuits', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ name, numQubits, data: circuit })
+      });
+      const j = await r.json();
+      if(!r.ok){ saveMsg.style.color='var(--danger)'; saveMsg.textContent = j.error; return; }
+      saveMsg.style.color='var(--amber)';
+      saveMsg.textContent = 'Saved "'+j.name+'"';
+      currentCircuitId = j.id;
+      loadSavedList();
+      setTimeout(()=>saveMsg.textContent='', 2500);
+    }catch(e){
+      saveMsg.style.color='var(--danger)'; saveMsg.textContent='Could not reach backend.';
+    }
+  };
+
+  function renderAll(){
+    renderQubitControls();
+    renderGateControls();
+    renderCircuit();
+    runSimulation();
+  }
+
+  // seed example: Bell pair
+  circuit[0][0] = {type:'H'};
+  if(numQubits>1){ circuit[1][0]={type:'ctrl',pairRow:1,kind:'cnot'}; circuit[1][1]={type:'target',pairRow:0}; }
+})();
+</script>
+</body>
+</html>
