@@ -1,0 +1,6 @@
+// Bell pair — the "hello world" of quantum circuits.
+// Produces 0.5 probability on |00> and |11>, zero elsewhere.
+qubits 2
+
+H q[0]
+CNOT q[0], q[1]

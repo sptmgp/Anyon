@@ -67,6 +67,15 @@ GPU/`cupy` code path is architecturally in place but has not been run on
 real GPU hardware — that distinction is stated explicitly in
 `docs/GPU_TIER.md` rather than implied.
 
+**A real language + SDK** (`anyon-lang/`) — a lexer, recursive-descent
+parser, and compiler for a small circuit-description language (`.anyon`
+files), plus a Qiskit-style Python SDK (`Circuit(2).h(0).cnot(0, 1)`) that
+builds the identical underlying representation. Verified that both
+authoring paths produce byte-identical compiled circuits and identical
+simulation results — see `anyon-lang/LANG.md` for the grammar and an honest
+comparison against OpenQASM/Q# (no classical control flow, no loops or
+subroutines yet — real gaps, stated plainly).
+
 ## Honest limitations
 
 Worth stating plainly rather than leaving implicit:
@@ -93,6 +102,7 @@ anyon/
 ├── frontend/    Circuit-builder UI (plain HTML/JS, no build step)
 ├── gpu-worker/  Python worker for the queued/GPU tier (20+ qubit circuits)
 ├── qml/         Quantum machine learning: encoding, ansatz, gradients, training
+├── anyon-lang/  Circuit description language (.anyon files) + Python SDK
 ├── docs/        Architecture, GPU-tier scope, pricing, competitive analysis
 ```
 
@@ -115,6 +125,9 @@ cd gpu-worker && pip install -r requirements.txt && python3 worker.py
 
 # QML (separate terminal)
 cd qml && pip install -r requirements.txt && python3 test_qml.py
+
+# Circuit language + SDK (separate terminal)
+cd anyon-lang && python3 cli.py examples/bell.anyon && python3 test_lang.py
 ```
 
 Full setup detail, deployment notes, and the GPU-tier/pricing/competitive

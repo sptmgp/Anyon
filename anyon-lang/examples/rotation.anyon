@@ -1,0 +1,4 @@
+// Parameterized rotation, useful for building QML feature-encoding circuits.
+qubits 1
+
+RY(1.5707963267948966) q[0]
