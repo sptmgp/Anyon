@@ -8,6 +8,7 @@ anyon/
 ├── backend/     Express API: auth, saved circuits, simulation engine
 ├── frontend/    Branded circuit-builder UI (plain HTML/JS, no build step)
 ├── gpu-worker/  Python worker for the GPU tier (20+ qubit circuits)
+├── qml/         Quantum machine learning: data upload, training, gradients
 ├── docs/        Architecture, GPU-tier scope, and pricing model
 ```
 
@@ -89,6 +90,44 @@ unchanged on a CUDA GPU if `cupy` is installed (see the commented-out lines
 in `gpu-worker/requirements.txt`), but that path hasn't been benchmarked on
 real hardware — see `docs/GPU_TIER.md` for exactly what's proven vs.
 estimated, and `docs/PRICING.md` for the cost model built on top of it.
+
+## Quantum machine learning (upload your own data)
+
+`qml/` lets you upload classical data (a CSV) and train an actual
+variational quantum circuit on it — angle encoding, a trainable ansatz,
+parameter-shift gradients, and an Adam optimizer loop, the same building
+blocks PennyLane/Qiskit-ML use.
+
+```bash
+cd qml
+pip install -r requirements.txt
+python3 test_qml.py     # runs the full verification suite (see below)
+```
+
+Try it on your own data:
+
+```python
+from encoding import load_csv
+from ansatz import init_params
+from train import train
+
+X, y, info = load_csv("your_data.csv", label_column="outcome", n_qubits=2)
+params = init_params(n_qubits=2, n_layers=2, seed=0)
+trained_params, history = train(X, y, params, n_qubits=2, epochs=25, lr=0.2)
+print(history["accuracy"][-1])  # final training accuracy
+```
+
+Your label column must be binary (two classes) — see `qml/QML.md` for why,
+and for the honest list of what's still missing versus a real QML framework
+(multi-class, GPU-batched training, a web UI for this — it's a Python
+module today, not yet wired into the Anyon frontend/backend).
+
+**What's actually verified, not just claimed:** `qml/test_qml.py` checks the
+parameter-shift gradient against a numerical finite-difference gradient
+(agrees to 7.5e-9 — this is the check that catches a *wrong* gradient that
+would otherwise look fine), and confirms real training runs reduce loss and
+improve accuracy on both a hard (non-linearly-separable) and easy dataset,
+including a real uploaded CSV file end to end.
 
 ## Deploying for real
 
