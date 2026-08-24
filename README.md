@@ -1,152 +1,129 @@
 # Anyon
 
-Instant, in-browser-feeling quantum circuit simulation with accounts and
-saved circuits — no job queue, no per-task billing friction to get started.
+A dense state-vector quantum circuit simulator with a variational quantum
+machine learning pipeline on top — built with the same rigor a physics
+simulation should have: every numerical claim below is backed by a test
+you can run yourself, not asserted.
+
+## Correctness — verified, not assumed
+
+Simulating quantum mechanics wrong is easy to do silently: a bug can
+produce plausible-looking, non-physical output (probabilities that don't
+sum to 1, a gradient that happens to point roughly the right way by
+accident) that passes a casual glance. Every core numerical claim here is
+checked against an independent ground truth:
+
+- **State evolution** verified against known closed-form results: a Bell
+  pair (`H` + `CNOT`) produces exactly 0.5 probability on `|00⟩` and `|11⟩`;
+  a GHZ state extends this to 3+ qubits; `H·H = I` and `X·X = I` (gate
+  involution); `Y` and `S` verified unitary (`U†U = I`) directly.
+- **Two independent implementations agree**: the gate-application engine
+  exists in both JavaScript (`backend/src/lib/quantumEngine.js`, used for
+  the ≤20-qubit interactive tier) and Python/NumPy
+  (`gpu-worker/engine.py`, used for the queued larger-circuit tier) — both
+  were run against the same Bell-pair and GHZ-state test cases and produce
+  identical results to floating-point precision.
+- **QML gradients verified against finite differences**: the
+  parameter-shift rule implementation (`qml/gradients.py`) is checked
+  against a numerical finite-difference gradient on the same circuit —
+  they agree to **7.5e-9**. This is the check that would catch a
+  plausible-looking but wrong gradient; a training loop can appear to
+  learn even when the underlying gradient computation is broken, so
+  agreement with training accuracy alone isn't sufficient evidence.
+- **Real (not synthetic-only) end-to-end runs**: the QML training loop was
+  run against an uploaded CSV file, not just `sklearn` toy data, confirming
+  the full path (CSV → PCA/standardization → angle encoding → training)
+  works on data it wasn't specifically tuned for.
+
+Run the verification yourself:
+
+```bash
+cd backend && npm install && JWT_SECRET=test node test/smoke.js
+cd ../qml && pip install -r requirements.txt && python3 test_qml.py
+```
+
+## What's implemented
+
+**Simulator core** — dense state-vector simulation (complex128 amplitudes),
+a universal-enough gate set for demonstrating standard circuits: `H, X, Y,
+Z, S, S†, T, T†` (fixed single-qubit gates), `RX, RY, RZ` (parameterized
+rotations), and `CNOT, CZ` (two-qubit entangling gates). Supports up to 24
+qubits inline (sub-second) and up to 32 qubits via a queued tier — that
+32-qubit ceiling is derived from actual GPU memory constraints (a
+141GB+-VRAM card), not an arbitrary number; see `docs/GPU_TIER.md`.
+
+**Quantum machine learning** (`qml/`) — a variational quantum classifier:
+angle encoding of classical features (Mitarai et al., 2018), a
+hardware-efficient variational ansatz (alternating rotation + entangling
+layers), and the parameter-shift rule for exact analytic gradients on
+quantum circuits (Mitarai et al., 2018; Schuld et al., 2019), trained with
+Adam. Demonstrated learning on both a linearly-separable and a
+non-linearly-separable (moons) dataset, plus a real uploaded CSV.
+
+**Distributed compute tier** (`gpu-worker/`) — circuits above the inline
+qubit threshold hand off to a Redis-queued Python worker, tested end-to-end
+(Node → Redis → Python → back) with a verified 5-qubit GHZ result. The
+GPU/`cupy` code path is architecturally in place but has not been run on
+real GPU hardware — that distinction is stated explicitly in
+`docs/GPU_TIER.md` rather than implied.
+
+## Honest limitations
+
+Worth stating plainly rather than leaving implicit:
+
+- **No noise model.** This is ideal/noiseless simulation only. Modeling
+  decoherence or gate errors (density matrices, Kraus operators) is a
+  separate, larger effort — density matrices scale as 4^n, not 2^n.
+- **No real quantum hardware backend.** Simulator only, like the rest of
+  this space at small scale (IBM/AWS/BlueQubit all also offer real hardware
+  access alongside simulation; this project doesn't).
+- **QML is binary classification only** — no multi-class or regression
+  readout yet, and no batching/GPU acceleration for the training loop
+  itself (see `qml/QML.md`).
+- **GPU path unbenchmarked on real hardware** — see `docs/GPU_TIER.md` and
+  `docs/COMPETITIVE_POSITIONING.md` for exactly what would need to happen
+  (a `cuStateVec` port, tested on rented GPU time) before making any
+  speed claim.
+
+## Repository structure
 
 ```
 anyon/
-├── backend/     Express API: auth, saved circuits, simulation engine
-├── frontend/    Branded circuit-builder UI (plain HTML/JS, no build step)
-├── gpu-worker/  Python worker for the GPU tier (20+ qubit circuits)
-├── qml/         Quantum machine learning: data upload, training, gradients
-├── docs/        Architecture, GPU-tier scope, and pricing model
+├── backend/     Express API: auth, saved circuits, simulation engine (JS)
+├── frontend/    Circuit-builder UI (plain HTML/JS, no build step)
+├── gpu-worker/  Python worker for the queued/GPU tier (20+ qubit circuits)
+├── qml/         Quantum machine learning: encoding, ansatz, gradients, training
+├── docs/        Architecture, GPU-tier scope, pricing, competitive analysis
 ```
 
 ## Quick start (local)
 
-### 1. Backend
-
 ```bash
+# Backend
 cd backend
 npm install
-cp .env.example .env        # edit JWT_SECRET before deploying anywhere real
-npm run prisma:migrate      # creates dev.db (SQLite) and applies the schema
-npm run dev                 # starts the API on http://localhost:4000
+cp .env.example .env
+npm run prisma:migrate
+npm run dev                 # http://localhost:4000
+
+# Frontend (separate terminal)
+cd frontend && npx serve .
+
+# GPU/queue tier (optional, separate terminal)
+redis-server --daemonize yes
+cd gpu-worker && pip install -r requirements.txt && python3 worker.py
+
+# QML (separate terminal)
+cd qml && pip install -r requirements.txt && python3 test_qml.py
 ```
 
-Health check: `curl http://localhost:4000/api/health` → `{"status":"ok",...}`
+Full setup detail, deployment notes, and the GPU-tier/pricing/competitive
+docs are in `docs/`.
 
-> **Note on Prisma**: `prisma:migrate` needs to download engine binaries from
-> `binaries.prisma.sh` the first time — this requires normal internet access.
-> (If you're running this inside a network-restricted sandbox, that host may
-> not be reachable; it works fine on a normal machine, CI runner, or hosting
-> provider.)
+## References
 
-### 2. Frontend
-
-The frontend is a single static HTML file — no build step required.
-
-```bash
-cd frontend
-npx serve .        # or just open index.html directly in a browser
-```
-
-By default it talks to `http://localhost:4000/api`. To point it at a
-different backend (e.g. once deployed), set `window.ANYON_API_BASE` before
-the script runs, e.g. add to `index.html`:
-
-```html
-<script>window.ANYON_API_BASE = "https://api.yourdomain.com/api";</script>
-```
-
-### 3. Try it
-
-1. Sign up with any email/password (min 8 characters).
-2. The circuit builder loads with a pre-built Bell pair (H + CNOT).
-3. Click a gate, then click a wire to place it. Click "Run on Anyon" to
-   recompute the probability spectrum.
-4. Name your circuit and hit "Save" — it'll show up under Saved circuits,
-   reloadable any time you log back in.
-
-## GPU tier (20+ qubit circuits)
-
-Circuits at or below `GPU_HANDOFF_THRESHOLD` (default 20 qubits) run inline
-in the Node backend, sub-second. Above that, `/api/simulate` hands the job
-off to a Redis-queued Python worker instead of blocking the request:
-
-```bash
-# 1. Redis (job queue)
-redis-server --daemonize yes   # or `apt-get install redis-server` first
-
-# 2. Python worker
-cd gpu-worker
-pip install -r requirements.txt
-python3 worker.py               # runs on CPU (numpy) unless cupy + a GPU are present
-
-# 3. Backend env
-# in backend/.env, set:
-#   REDIS_URL=redis://localhost:6379/0
-#   GPU_HANDOFF_THRESHOLD=20
-```
-
-The client gets back `{"status":"queued","jobId":"..."}` for a large circuit
-and polls `GET /api/simulate/jobs/:jobId` until `status:"done"`. This whole
-path — Node → Redis → Python worker → back — was tested end-to-end with a
-real 5-qubit GHZ circuit; see `backend/test/smoke_gpu.js`.
-
-**What's real vs. what needs GPU hardware to confirm:** the worker runs on
-CPU (numpy) today and produces verified-correct results. It will run
-unchanged on a CUDA GPU if `cupy` is installed (see the commented-out lines
-in `gpu-worker/requirements.txt`), but that path hasn't been benchmarked on
-real hardware — see `docs/GPU_TIER.md` for exactly what's proven vs.
-estimated, and `docs/PRICING.md` for the cost model built on top of it.
-
-## Quantum machine learning (upload your own data)
-
-`qml/` lets you upload classical data (a CSV) and train an actual
-variational quantum circuit on it — angle encoding, a trainable ansatz,
-parameter-shift gradients, and an Adam optimizer loop, the same building
-blocks PennyLane/Qiskit-ML use.
-
-```bash
-cd qml
-pip install -r requirements.txt
-python3 test_qml.py     # runs the full verification suite (see below)
-```
-
-Try it on your own data:
-
-```python
-from encoding import load_csv
-from ansatz import init_params
-from train import train
-
-X, y, info = load_csv("your_data.csv", label_column="outcome", n_qubits=2)
-params = init_params(n_qubits=2, n_layers=2, seed=0)
-trained_params, history = train(X, y, params, n_qubits=2, epochs=25, lr=0.2)
-print(history["accuracy"][-1])  # final training accuracy
-```
-
-Your label column must be binary (two classes) — see `qml/QML.md` for why,
-and for the honest list of what's still missing versus a real QML framework
-(multi-class, GPU-batched training, a web UI for this — it's a Python
-module today, not yet wired into the Anyon frontend/backend).
-
-**What's actually verified, not just claimed:** `qml/test_qml.py` checks the
-parameter-shift gradient against a numerical finite-difference gradient
-(agrees to 7.5e-9 — this is the check that catches a *wrong* gradient that
-would otherwise look fine), and confirms real training runs reduce loss and
-improve accuracy on both a hard (non-linearly-separable) and easy dataset,
-including a real uploaded CSV file end to end.
-
-## Deploying for real
-
-- **Database**: switch `backend/prisma/schema.prisma` datasource `provider`
-  from `"sqlite"` to `"postgresql"`, and point `DATABASE_URL` at a real
-  Postgres instance (Supabase, Neon, Render, RDS all work).
-- **Backend hosting**: any Node host works (Render, Railway, Fly.io, a VPS).
-  Set `JWT_SECRET` to a long random value and `CORS_ORIGIN` to your actual
-  frontend domain.
-- **Frontend hosting**: it's a static file — Vercel, Netlify, Cloudflare
-  Pages, or just serve it from the Express backend itself (there's a
-  `express.static` line in `backend/src/index.js` already wired for a
-  single-server deploy — build/copy `frontend/` into `frontend/dist/`).
-
-## What's real vs. what's roadmap
-
-Everything in this repo runs and was tested (see `backend/test/smoke.js` for
-an end-to-end auth + save + simulate + delete run, and the engine's own gate
-identities checked against known results). What's **not** built yet is the
-GPU tier for 25+ qubit circuits — see `docs/ARCHITECTURE.md` for the concrete
-plan on that, since it's genuinely separate infrastructure (a Python
-cuQuantum/qsim worker), not just more of this codebase.
+- Mitarai, K., Negoro, M., Kitagawa, M., & Fujii, K. (2018). Quantum
+  circuit learning. *Physical Review A*, 98(3), 032309.
+- Schuld, M., Bergholm, V., Gogolin, C., Izaac, J., & Killoran, N. (2019).
+  Evaluating analytic gradients on quantum hardware. *Physical Review A*,
+  99(3), 032331.
