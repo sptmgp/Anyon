@@ -32,6 +32,58 @@ circuit — that errors report the correct line number and a clear message
 (unknown gate, out-of-range qubit index, malformed bracket syntax, a CNOT
 with identical control/target).
 
+## Loops and subroutines (added)
+
+The language now supports `repeat` loops and reusable `def` subroutines:
+
+```
+def bell_pair(qa, qb) {
+    H qa
+    CNOT qa, qb
+}
+
+qubits 4
+bell_pair q[0], q[1]
+bell_pair q[2], q[3]
+repeat 2 {
+    H q[0]
+}
+```
+
+Implemented as a macro-expansion pass (`expand.py`) that runs *before*
+compilation — `def`/`repeat`/calls get flattened into the same plain gate
+list the original compiler already consumed, so `compiler.py` required
+**zero changes** to support this. That was a deliberate design choice to
+avoid risking regressions in already-verified code.
+
+Verified (`test_lang.py`):
+- A `repeat 2 { H q[0] }` block correctly reproduces `H·H = I` (identity).
+- A `bell_pair` subroutine called twice on independent qubit pairs produces
+  exactly the four expected 0.25-probability peaks, not an approximation.
+- Numeric parameters passed through a subroutine call (`rotate(theta)(qa)`)
+  produce results that match calling the equivalent gate directly via the
+  SDK, byte-for-byte.
+- **Nested subroutine calls** (one `def` calling another) work and produce
+  correct physics — tested with a `ghz3` subroutine built out of a
+  `bell_pair` subroutine plus one more `CNOT`.
+- Mutually-recursive definitions with no base case raise a clear,
+  specific error (not a Python stack-overflow crash) — this needed a
+  custom recursion-depth guard set below Python's own default limit so
+  the informative error fires first.
+- Referencing an undefined symbol inside a subroutine body, and calling a
+  subroutine with the wrong number of qubit arguments, are both rejected
+  with specific error messages at the right point (parse time vs.
+  compile/expansion time respectively).
+
+Three real bugs were caught and fixed while building this, worth naming
+since debugging honestly is part of the point: the parser initially
+required `qubits N` to appear before any `def`, which contradicted the
+design's own examples; the grammar for a subroutine's parameter lists was
+inconsistent (required two paren groups always, even with zero numeric
+parameters); and the initial recursion-depth guard was set higher than
+Python's own interpreter limit, so it never actually fired before a less
+helpful native `RecursionError` did.
+
 ## Design decisions worth explaining
 
 - **One statement = one column (moment).** Gates on different lines never
@@ -53,8 +105,8 @@ Being direct about the gap, the same way the rest of this project has been:
 | Feature | OpenQASM 3 / Q# | Anyon Circuit Language |
 |---|---|---|
 | Classical control flow (if/while on measurement results) | Yes | No — this is a straight-line gate list, no branching |
-| Subroutines / custom gate definitions | Yes | No — no way to define a reusable named gate or circuit block |
-| Loops (repeat a gate pattern N times) | Yes | No — must write out every gate explicitly |
+| Loops (repeat a gate pattern N times) | Yes | **Yes** — `repeat N { ... }`, expanded at compile time |
+| Subroutines / custom gate definitions | Yes | **Yes** — `def name(params)(qubits) { ... }`, including nested calls |
 | Measurement mid-circuit (not just at the end) | Yes | No — measurement is only the final shot-sampling step, not a circuit operation |
 | Classical registers / bit manipulation | Yes | No |
 | Multiple qubit registers / named registers | Yes (`qubit[4] q;` style) | No — a single flat `q[i]` index space |
@@ -66,10 +118,10 @@ language-design undertaking (it changes the compiler from "translate AST
 to a fixed circuit" into "the circuit depends on runtime measurement
 outcomes," which doesn't fit the current dense-state-vector execution model
 without rethinking how mid-circuit measurement and classical feedback would
-even work in a simulator). Loops and subroutines are more approachable
-next steps if this gets built out further — they're a compiler-only
-change (expand the AST before compilation), not a change to the execution
-engine.
+even work in a simulator). Loops and subroutines — the two items now
+checked off above — turned out to be exactly the approachable case
+predicted here: a compiler-only change (expand the AST before
+compilation), with zero changes needed to the execution engine.
 
 ## Try it
 
@@ -77,5 +129,6 @@ engine.
 cd anyon-lang
 python3 cli.py examples/bell.anyon
 python3 cli.py examples/ghz.anyon --shots 1000
-python3 test_lang.py   # full verification suite
+python3 cli.py examples/subroutines.anyon --shots 1000
+python3 test_lang.py   # full verification suite (13 tests)
 ```

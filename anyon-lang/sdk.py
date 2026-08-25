@@ -14,6 +14,7 @@ import os
 import sys
 
 from parser import parse_source, ParseError
+from expand import expand_program
 from compiler import compile_program, CompileError
 from lexer import LexError
 
@@ -86,7 +87,8 @@ class Circuit:
     @classmethod
     def from_source(cls, source):
         program = parse_source(source)
-        columns, n = compile_program(program)
+        flat = expand_program(program)
+        columns, n = compile_program(flat)
         circuit = cls(n)
         circuit.columns = columns
         return circuit

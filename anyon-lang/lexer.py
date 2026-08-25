@@ -5,21 +5,45 @@ Grammar (informal EBNF), documented here since it's the source of truth
 for both the lexer and parser:
 
     program      := statement*
-    statement    := qubit_decl | gate_stmt
+    statement    := qubit_decl | gate_def | repeat_stmt | gate_stmt
     qubit_decl   := "qubits" INTEGER
-    gate_stmt    := IDENT ("(" NUMBER ")")? qubit_ref ("," qubit_ref)*
-    qubit_ref    := "q" "[" INTEGER "]"
+    gate_def     := "def" IDENT "(" ident_list ")" ( "(" ident_list ")" )? "{" statement* "}"
+                     -- one paren group -> all qubit parameter names
+                     -- two paren groups -> (numeric parameter names)(qubit parameter names)
+    repeat_stmt  := "repeat" INTEGER "{" statement* "}"
+    gate_stmt    := IDENT ("(" arg_list? ")")? qubit_arg ("," qubit_arg)*
+                     -- IDENT is either a built-in gate (H, CNOT, RX, ...)
+                     -- or a name previously introduced by a gate_def
+    qubit_arg    := "q" "[" INTEGER "]"   -- concrete qubit reference
+                   | IDENT                 -- symbolic, only valid inside a
+                                            -- gate_def body, referring to
+                                            -- one of its qubit parameters
+    arg_list     := arg ("," arg)*
+    arg          := NUMBER | IDENT          -- IDENT only valid inside a
+                                             -- gate_def body (numeric param)
     comment      := "//" ... end of line  |  "#" ... end of line
 
-Example:
+Example — a reusable subroutine and a loop:
 
-    qubits 2
-    H q[0]
-    CNOT q[0], q[1]
+    def bell_pair(qa, qb) {
+        H qa
+        CNOT qa, qb
+    }
 
-Each statement occupies its own "column" (moment) when compiled — gates on
-different lines never run in parallel even if they touch disjoint qubits.
-This mirrors Cirq's "Moment" model and keeps the compiler simple and
+    qubits 4
+    bell_pair(q[0], q[1])
+    bell_pair(q[2], q[3])
+    repeat 2 {
+        H q[0]
+    }
+
+`repeat` and `def` calls are expanded into a flat gate list *before*
+compilation (see expand.py) — the compiler itself only ever sees plain,
+fully-resolved gates, unchanged from before this feature existed.
+
+Each expanded statement occupies its own "column" (moment) when compiled —
+gates on different lines never run in parallel even if they touch disjoint
+qubits. This mirrors Cirq's "Moment" model and keeps the compiler simple and
 unambiguous; explicit parallel scheduling could be added later but isn't
 needed for correctness.
 """
@@ -30,6 +54,8 @@ TOKEN_SPEC = [
     ("RPAREN", r"\)"),
     ("LBRACKET", r"\["),
     ("RBRACKET", r"\]"),
+    ("LBRACE", r"\{"),
+    ("RBRACE", r"\}"),
     ("COMMA", r","),
     ("COMMENT", r"//[^\n]*|#[^\n]*"),
     ("NEWLINE", r"\n"),

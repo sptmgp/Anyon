@@ -108,6 +108,102 @@ def test_two_qubit_gate_rejects_self_loop():
         print(f"PASS: CNOT with identical control/target rejected: {e}")
 
 
+# ---- loops and subroutines ----
+
+def test_repeat_loop_is_identity_for_double_hadamard():
+    source = "qubits 1\nrepeat 2 {\n    H q[0]\n}\n"
+    circuit = Circuit.from_source(source)
+    result = circuit.run()
+    assert len(circuit.columns) == 2, f"expected 2 expanded columns, got {len(circuit.columns)}"
+    assert abs(result["probabilities"][0] - 1.0) < 1e-9, result["probabilities"]
+    print("PASS: repeat-2 H is identity (matches H*H = I)")
+
+
+def test_subroutine_produces_two_independent_bell_pairs():
+    source = (
+        "def bell_pair(qa, qb) {\n"
+        "    H qa\n"
+        "    CNOT qa, qb\n"
+        "}\n\n"
+        "qubits 4\n"
+        "bell_pair q[0], q[1]\n"
+        "bell_pair q[2], q[3]\n"
+    )
+    circuit = Circuit.from_source(source)
+    result = circuit.run()
+    probs = result["probabilities"]
+    expected_nonzero = {
+        int("0000", 2): 0.25,
+        int("0011", 2): 0.25,
+        int("1100", 2): 0.25,
+        int("1111", 2): 0.25,
+    }
+    for idx, expected_p in expected_nonzero.items():
+        assert abs(probs[idx] - expected_p) < 1e-9, f"index {idx}: expected {expected_p}, got {probs[idx]}"
+    for idx, p in enumerate(probs):
+        if idx not in expected_nonzero:
+            assert p < 1e-9, f"unexpected nonzero probability at index {idx}: {p}"
+    print("PASS: subroutine call produces two independent Bell pairs (4 equal 0.25 peaks)")
+
+
+def test_subroutine_numeric_parameter_matches_direct_sdk_call():
+    theta = 1.5707963267948966
+    source = f"def rotate(theta)(qa) {{\n    RY(theta) qa\n}}\n\nqubits 1\nrotate({theta}) q[0]\n"
+    via_subroutine = Circuit.from_source(source).run()
+
+    direct = Circuit(1)
+    direct.ry(0, theta)
+    via_direct_call = direct.run()
+
+    assert np.allclose(via_subroutine["probabilities"], via_direct_call["probabilities"]), (
+        "Subroutine-parameterized RY gave a different result than calling .ry() directly"
+    )
+    print("PASS: numeric parameter substitution through a subroutine matches the direct SDK call")
+
+
+def test_nested_subroutine_calls():
+    source = (
+        "def bell_pair(qa, qb) {\n    H qa\n    CNOT qa, qb\n}\n"
+        "def ghz3(qa, qb, qc) {\n    bell_pair qa, qb\n    CNOT qb, qc\n}\n\n"
+        "qubits 3\nghz3 q[0], q[1], q[2]\n"
+    )
+    circuit = Circuit.from_source(source)
+    result = circuit.run()
+    probs = result["probabilities"]
+    assert abs(probs[0] - 0.5) < 1e-9 and abs(probs[7] - 0.5) < 1e-9, probs
+    print("PASS: nested subroutine calls (def calling def) produce the correct GHZ state")
+
+
+def test_mutual_recursion_raises_clear_error_not_a_crash():
+    source = "def a(qa) {\n    b qa\n}\ndef b(qa) {\n    a qa\n}\n\nqubits 1\na q[0]\n"
+    try:
+        Circuit.from_source(source)
+        assert False, "expected CompileError for unbounded mutual recursion"
+    except CompileError as e:
+        assert "expansion depth exceeded" in str(e)
+        print(f"PASS: mutually-recursive definitions with no base case raise a clear error: {e}")
+
+
+def test_undefined_qubit_symbol_rejected_at_parse_time():
+    source = "def f(qa) {\n    H qb\n}\n\nqubits 1\nf q[0]\n"
+    try:
+        Circuit.from_source(source)
+        assert False, "expected ParseError for undefined symbol 'qb'"
+    except ParseError as e:
+        assert "qb" in str(e)
+        print(f"PASS: undefined qubit symbol inside a def body rejected at parse time: {e}")
+
+
+def test_wrong_arity_call_rejected():
+    source = "def bell_pair(qa, qb) {\n    H qa\n    CNOT qa, qb\n}\n\nqubits 3\nbell_pair q[0], q[1], q[2]\n"
+    try:
+        Circuit.from_source(source)
+        assert False, "expected CompileError for calling bell_pair with 3 qubit args instead of 2"
+    except CompileError as e:
+        assert "expects 2 qubit argument" in str(e)
+        print(f"PASS: wrong-arity subroutine call rejected: {e}")
+
+
 if __name__ == "__main__":
     test_bell_pair_via_language()
     test_ghz_via_language()
@@ -115,4 +211,11 @@ if __name__ == "__main__":
     test_sdk_round_trip_through_anyon_source()
     test_error_handling_reports_correct_line_numbers()
     test_two_qubit_gate_rejects_self_loop()
+    test_repeat_loop_is_identity_for_double_hadamard()
+    test_subroutine_produces_two_independent_bell_pairs()
+    test_subroutine_numeric_parameter_matches_direct_sdk_call()
+    test_nested_subroutine_calls()
+    test_mutual_recursion_raises_clear_error_not_a_crash()
+    test_undefined_qubit_symbol_rejected_at_parse_time()
+    test_wrong_arity_call_rejected()
     print("\nALL ANYON-LANG TESTS PASSED")

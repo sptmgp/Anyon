@@ -70,11 +70,14 @@ real GPU hardware — that distinction is stated explicitly in
 **A real language + SDK** (`anyon-lang/`) — a lexer, recursive-descent
 parser, and compiler for a small circuit-description language (`.anyon`
 files), plus a Qiskit-style Python SDK (`Circuit(2).h(0).cnot(0, 1)`) that
-builds the identical underlying representation. Verified that both
-authoring paths produce byte-identical compiled circuits and identical
-simulation results — see `anyon-lang/LANG.md` for the grammar and an honest
-comparison against OpenQASM/Q# (no classical control flow, no loops or
-subroutines yet — real gaps, stated plainly).
+builds the identical underlying representation. Supports `repeat` loops and
+reusable `def` subroutines (including nested calls), expanded at compile
+time via a macro-expansion pass that required zero changes to the
+already-verified compiler. Verified that both authoring paths (text vs.
+SDK) produce byte-identical compiled circuits and identical simulation
+results — see `anyon-lang/LANG.md` for the grammar and an honest comparison
+against OpenQASM/Q# (no classical control flow or mid-circuit measurement
+yet — a real gap, stated plainly).
 
 ## Honest limitations
 

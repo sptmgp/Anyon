@@ -1,0 +1,12 @@
+// Demonstrates subroutines and loops: builds a 2-qubit GHZ-style chain
+// across 4 qubits by repeating a "link" subroutine call.
+
+def link(qa, qb) {
+    CNOT qa, qb
+}
+
+qubits 4
+H q[0]
+link q[0], q[1]
+link q[1], q[2]
+link q[2], q[3]
