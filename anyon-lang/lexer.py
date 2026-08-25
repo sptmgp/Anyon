@@ -49,6 +49,8 @@ needed for correctness.
 """
 
 TOKEN_SPEC = [
+    ("ARROW", r"->"),
+    ("EQEQ", r"=="),
     ("NUMBER", r"\d+\.\d+|\d+"),
     ("LPAREN", r"\("),
     ("RPAREN", r"\)"),

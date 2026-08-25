@@ -73,11 +73,15 @@ files), plus a Qiskit-style Python SDK (`Circuit(2).h(0).cnot(0, 1)`) that
 builds the identical underlying representation. Supports `repeat` loops and
 reusable `def` subroutines (including nested calls), expanded at compile
 time via a macro-expansion pass that required zero changes to the
-already-verified compiler. Verified that both authoring paths (text vs.
-SDK) produce byte-identical compiled circuits and identical simulation
-results — see `anyon-lang/LANG.md` for the grammar and an honest comparison
-against OpenQASM/Q# (no classical control flow or mid-circuit measurement
-yet — a real gap, stated plainly).
+already-verified compiler. Also supports **dynamic circuits** — mid-circuit
+measurement and classical control flow (`measure q[i] -> c[j]`, `if c[j]
+== v { ... }`) — proven correct by implementing the actual quantum
+teleportation protocol and matching its exact theoretical statistics, with
+a negative control confirming the classical corrections are load-bearing
+(remove them and the result correctly degrades to noise). See
+`anyon-lang/LANG.md` and `anyon-lang/DYNAMIC.md` for the grammar and an
+honest comparison against OpenQASM/Q# — still missing `while` loops and
+boolean-combined conditions, stated plainly.
 
 ## Honest limitations
 
@@ -130,7 +134,14 @@ cd gpu-worker && pip install -r requirements.txt && python3 worker.py
 cd qml && pip install -r requirements.txt && python3 test_qml.py
 
 # Circuit language + SDK (separate terminal)
-cd anyon-lang && python3 cli.py examples/bell.anyon && python3 test_lang.py
+cd anyon-lang
+python3 cli.py examples/bell.anyon
+python3 test_lang.py
+
+# Dynamic circuits: mid-circuit measurement + classical control flow
+python3 cli_dynamic.py examples/teleportation.anyon --shots 4000
+python3 test_dynamic.py
+python3 test_dynamic_lang.py
 ```
 
 Full setup detail, deployment notes, and the GPU-tier/pricing/competitive

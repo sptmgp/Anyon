@@ -104,24 +104,27 @@ Being direct about the gap, the same way the rest of this project has been:
 
 | Feature | OpenQASM 3 / Q# | Anyon Circuit Language |
 |---|---|---|
-| Classical control flow (if/while on measurement results) | Yes | No — this is a straight-line gate list, no branching |
+| Classical control flow (if/while on measurement results) | Yes | **Partial** — `if` on a single clbit equality works (see `DYNAMIC.md`); no `while`, no boolean combinations |
 | Loops (repeat a gate pattern N times) | Yes | **Yes** — `repeat N { ... }`, expanded at compile time |
 | Subroutines / custom gate definitions | Yes | **Yes** — `def name(params)(qubits) { ... }`, including nested calls |
-| Measurement mid-circuit (not just at the end) | Yes | No — measurement is only the final shot-sampling step, not a circuit operation |
+| Measurement mid-circuit (not just at the end) | Yes | **Yes** — `measure q[i] -> c[j]`, real projective collapse (see `DYNAMIC.md`) |
 | Classical registers / bit manipulation | Yes | No |
 | Multiple qubit registers / named registers | Yes (`qubit[4] q;` style) | No — a single flat `q[i]` index space |
 | Optimization/scheduling passes | Yes (transpilers) | No — one statement, one column, always |
 | Standard library of common circuit patterns | Yes (Qiskit's circuit library) | No — only the example files in `examples/` |
 
-None of these are small. Classical control flow in particular is a real
-language-design undertaking (it changes the compiler from "translate AST
-to a fixed circuit" into "the circuit depends on runtime measurement
-outcomes," which doesn't fit the current dense-state-vector execution model
-without rethinking how mid-circuit measurement and classical feedback would
-even work in a simulator). Loops and subroutines — the two items now
-checked off above — turned out to be exactly the approachable case
-predicted here: a compiler-only change (expand the AST before
-compilation), with zero changes needed to the execution engine.
+None of these are small. Full classical control flow (arbitrary boolean
+conditions, `while` loops, arithmetic on classical registers) is still a
+real language-design undertaking beyond what's built — see `DYNAMIC.md` for
+exactly what the current `if`-only, single-clbit version does and doesn't
+cover. Loops and subroutines — the two items now checked off above —
+turned out to be exactly the approachable case predicted here: a
+compiler-only change (expand the AST before compilation), with zero
+changes needed to the execution engine. Mid-circuit measurement, once
+built, turned out to make classical control flow tractable too, since both
+needed the same underlying shift from "compile to a fixed circuit" to
+"run as a stochastic trajectory" — see `DYNAMIC.md` for the full story,
+including a quantum-teleportation implementation as the correctness proof.
 
 ## Try it
 

@@ -1,0 +1,29 @@
+// Quantum teleportation — the textbook protocol (Bennett et al., 1993).
+// Requires mid-circuit measurement and classical control flow: Bob's
+// correction gates depend on Alice's (random) measurement outcomes.
+qubits 3
+clbits 3
+
+// Prepare the message state on q[0]: cos(theta/2)|0> + sin(theta/2)|1>
+RY(1.0471975511965976) q[0]
+
+// Entangle q[1] (Alice) and q[2] (Bob)
+H q[1]
+CNOT q[1], q[2]
+
+// Alice's Bell-basis measurement of her two qubits
+CNOT q[0], q[1]
+H q[0]
+measure q[0] -> c[0]
+measure q[1] -> c[1]
+
+// Bob's classically-conditioned corrections
+if c[1] == 1 {
+    X q[2]
+}
+if c[0] == 1 {
+    Z q[2]
+}
+
+// Verify: q[2] should now carry the original message state
+measure q[2] -> c[2]
